@@ -1,7 +1,7 @@
 'use client';
 
-import { useState, useRef } from 'react';
-import InputSection, { Operation, Tone } from '@/components/InputSection';
+import { useState, useRef, useEffect } from 'react';
+import InputSection, { Operation, Tone, Model } from '@/components/InputSection';
 import OutputSection from '@/components/OutputSection';
 
 export default function Home() {
@@ -11,16 +11,48 @@ export default function Home() {
   const [tone, setTone] = useState<Tone>('formal');
   const [isGenerating, setIsGenerating] = useState(false);
 
+  // Model & Timing State
+  const [models, setModels] = useState<Model[]>([]);
+  const [selectedModel, setSelectedModel] = useState<string>('');
+  const [generationTime, setGenerationTime] = useState<number | null>(null);
+
   // Resizable layout state
   const [splitPercent, setSplitPercent] = useState(50);
   const [isDragging, setIsDragging] = useState(false);
 
   const abortControllerRef = useRef<AbortController | null>(null);
 
+  // Fetch models on mount
+  useEffect(() => {
+    const fetchModels = async () => {
+      try {
+        const res = await fetch('/api/models');
+        if (res.ok) {
+          const data = await res.json();
+          if (data.models && Array.isArray(data.models)) {
+            setModels(data.models);
+            // Default to first model if none selected
+            if (data.models.length > 0) {
+              // Try to find google/gemini-2.0-flash-exp:free or default to first
+              const defaultModel = data.models.find((m: Model) => m.id === 'google/gemini-2.0-flash-exp:free') || data.models[0];
+              setSelectedModel(defaultModel.id);
+            }
+          }
+        }
+      } catch (error) {
+        console.error('Failed to fetch models', error);
+      }
+    };
+    fetchModels();
+  }, []);
+
   const handleGenerate = async () => {
     setOutput('');
+    setGenerationTime(null);
     setIsGenerating(true);
     abortControllerRef.current = new AbortController();
+
+    const startTime = Date.now();
 
     try {
       const response = await fetch('/api/generate', {
@@ -32,6 +64,7 @@ export default function Home() {
           text: input,
           operation,
           subOption: operation === 'paraphrase' ? tone : undefined,
+          model: selectedModel,
         }),
         signal: abortControllerRef.current.signal,
       });
@@ -67,6 +100,8 @@ export default function Home() {
       }
     } finally {
       setIsGenerating(false);
+      const endTime = Date.now();
+      setGenerationTime((endTime - startTime) / 1000);
       abortControllerRef.current = null;
     }
   };
@@ -110,6 +145,9 @@ export default function Home() {
           isGenerating={isGenerating}
           onGenerate={handleGenerate}
           onStop={handleStop}
+          models={models}
+          selectedModel={selectedModel}
+          onModelChange={setSelectedModel}
         />
       </div>
 
@@ -124,7 +162,7 @@ export default function Home() {
       </div>
 
       <div style={{ width: `${100 - splitPercent}%` }} className="h-full flex flex-col min-w-[300px]">
-        <OutputSection output={output} isGenerating={isGenerating} />
+        <OutputSection output={output} isGenerating={isGenerating} generationTime={generationTime} />
       </div>
     </main>
   );

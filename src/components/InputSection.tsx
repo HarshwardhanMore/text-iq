@@ -3,8 +3,13 @@
 import { useState } from 'react';
 import Editor from './Editor';
 import { motion, AnimatePresence } from 'framer-motion';
-import { Sparkles, Pause, Wand2, RefreshCw, PenTool, Type } from 'lucide-react';
+import { Sparkles, Pause, Wand2, RefreshCw, PenTool, Type, ChevronDown } from 'lucide-react';
 import clsx from 'clsx';
+
+export type Model = {
+  id: string;
+  name: string;
+};
 
 export type Operation = 'paraphrase' | 'prompt' | 'grammar';
 export type Tone = 'formal' | 'casual' | 'professional' | 'friendly';
@@ -19,6 +24,9 @@ interface InputSectionProps {
   isGenerating: boolean;
   onGenerate: () => void;
   onStop: () => void;
+  models: Model[];
+  selectedModel: string;
+  onModelChange: (id: string) => void;
 }
 
 export default function InputSection({
@@ -30,7 +38,10 @@ export default function InputSection({
   setTone,
   isGenerating,
   onGenerate,
-  onStop
+  onStop,
+  models,
+  selectedModel,
+  onModelChange
 }: InputSectionProps) {
 
   const handleGenerate = () => {
@@ -43,11 +54,34 @@ export default function InputSection({
 
   return (
     <div className="flex flex-col h-full gap-6 p-6">
-      <div className="flex items-center gap-2 mb-2">
-        <div className="p-2 rounded-lg bg-zinc-800/50">
-          <PenTool size={20} className="text-purple-400" />
+      <div className="flex items-center justify-between mb-2">
+        <div className="flex items-center gap-2">
+          <div className="p-2 rounded-lg bg-zinc-800/50">
+            <PenTool size={20} className="text-purple-400" />
+          </div>
+          <h2 className="text-xl font-semibold text-zinc-100">Input</h2>
         </div>
-        <h2 className="text-xl font-semibold text-zinc-100">Input</h2>
+
+        {/* Model Selector */}
+        <div className="relative group">
+          <select
+            value={selectedModel}
+            onChange={(e) => onModelChange(e.target.value)}
+            className="appearance-none bg-zinc-900 border border-zinc-800 text-zinc-300 text-sm rounded-lg pl-3 pr-8 py-1.5 focus:ring-1 focus:ring-purple-500 focus:border-purple-500 outline-none cursor-pointer transition-colors hover:border-zinc-700 max-w-[200px] truncate"
+            disabled={isGenerating}
+          >
+            {models.length > 0 ? (
+              models.map((model) => (
+                <option key={model.id} value={model.id}>
+                  {model.name}
+                </option>
+              ))
+            ) : (
+              <option value="" disabled>Loading models...</option>
+            )}
+          </select>
+          <ChevronDown size={14} className="absolute right-2.5 top-1/2 -translate-y-1/2 text-zinc-500 pointer-events-none group-hover:text-zinc-400" />
+        </div>
       </div>
 
       <div className="flex-1 min-h-[300px]">

@@ -9,9 +9,10 @@ import { motion, AnimatePresence } from 'framer-motion';
 interface OutputSectionProps {
   output: string;
   isGenerating: boolean;
+  generationTime: number | null;
 }
 
-export default function OutputSection({ output, isGenerating }: OutputSectionProps) {
+export default function OutputSection({ output, isGenerating, generationTime }: OutputSectionProps) {
   const [copied, setCopied] = useState(false);
 
   const handleCopy = () => {
@@ -70,6 +71,13 @@ export default function OutputSection({ output, isGenerating }: OutputSectionPro
           </div>
         )}
       </div>
+
+      {/* Response Timer Label */}
+      {generationTime !== null && !isGenerating && output && (
+        <div className="absolute bottom-1.5 left-6 text-[10px] text-text-muted/40 font-mono tracking-widest uppercase">
+          Generated in {generationTime.toFixed(1)}s
+        </div>
+      )}
     </div>
   );
 }

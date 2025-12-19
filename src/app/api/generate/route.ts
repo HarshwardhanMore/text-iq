@@ -5,7 +5,7 @@ export const runtime = 'edge';
 
 export async function POST(req: Request) {
   try {
-    const { text, operation, subOption } = await req.json();
+    const { text, operation, subOption, model } = await req.json();
 
     if (!text) {
       return NextResponse.json({ error: 'Text is required' }, { status: 400 });
@@ -45,7 +45,7 @@ export async function POST(req: Request) {
             'X-Title': 'TextIQ',
           },
           body: JSON.stringify({
-            model: config.aiModelName,
+            model: model || config.aiModelName || 'google/gemini-2.0-flash-exp:free',
             messages: [{ role: 'user', content: prompt }],
             stream: true,
           }),
