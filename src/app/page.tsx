@@ -1,66 +1,131 @@
-import Image from "next/image";
-import styles from "./page.module.css";
+'use client';
+
+import { useState, useRef } from 'react';
+import InputSection, { Operation, Tone } from '@/components/InputSection';
+import OutputSection from '@/components/OutputSection';
 
 export default function Home() {
+  const [input, setInput] = useState('');
+  const [output, setOutput] = useState('');
+  const [operation, setOperation] = useState<Operation>('paraphrase');
+  const [tone, setTone] = useState<Tone>('formal');
+  const [isGenerating, setIsGenerating] = useState(false);
+
+  // Resizable layout state
+  const [splitPercent, setSplitPercent] = useState(50);
+  const [isDragging, setIsDragging] = useState(false);
+
+  const abortControllerRef = useRef<AbortController | null>(null);
+
+  const handleGenerate = async () => {
+    setOutput('');
+    setIsGenerating(true);
+    abortControllerRef.current = new AbortController();
+
+    try {
+      const response = await fetch('/api/generate', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          text: input,
+          operation,
+          subOption: operation === 'paraphrase' ? tone : undefined,
+        }),
+        signal: abortControllerRef.current.signal,
+      });
+
+      if (!response.ok) {
+        let errorMessage = 'Failed to generate';
+        try {
+          const errorData = await response.json();
+          errorMessage = errorData.error || errorMessage;
+        } catch (e) {
+          // If response is not JSON, use status text
+          errorMessage = response.statusText;
+        }
+        throw new Error(errorMessage);
+      }
+      if (!response.body) return;
+
+      const reader = response.body.getReader();
+      const decoder = new TextDecoder();
+
+      while (true) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        const text = decoder.decode(value, { stream: true });
+        setOutput((prev) => prev + text);
+      }
+    } catch (error: any) {
+      if (error.name === 'AbortError') {
+        console.log('Generation paused');
+      } else {
+        console.error(error);
+        setOutput(`Error: ${error.message || 'Could not generate text. Please check your connection or API key.'}`);
+      }
+    } finally {
+      setIsGenerating(false);
+      abortControllerRef.current = null;
+    }
+  };
+
+  const handleStop = () => {
+    if (abortControllerRef.current) {
+      abortControllerRef.current.abort();
+    }
+  };
+
   return (
-    <div className={styles.page}>
-      <main className={styles.main}>
-        <Image
-          className={styles.logo}
-          src="/next.svg"
-          alt="Next.js logo"
-          width={100}
-          height={20}
-          priority
+    <main
+      className="flex h-screen w-full bg-background overflow-hidden relative"
+      onMouseMove={(e) => {
+        if (isDragging) {
+          const newPercent = (e.clientX / window.innerWidth) * 100;
+          if (newPercent > 20 && newPercent < 80) {
+            setSplitPercent(newPercent);
+          }
+        }
+      }}
+      onMouseUp={() => setIsDragging(false)}
+      onMouseLeave={() => setIsDragging(false)}
+    >
+      {/* Background Ambience */}
+      <div className="absolute top-0 left-0 w-full h-full overflow-hidden -z-10 pointer-events-none">
+        <div className="absolute top-[-20%] left-[-10%] w-[50%] h-[50%] bg-purple-900/20 blur-[120px] rounded-full" />
+        <div className="absolute bottom-[-10%] right-[-10%] w-[40%] h-[40%] bg-amber-900/10 blur-[100px] rounded-full" />
+      </div>
+
+
+
+      <div style={{ width: `${splitPercent}%` }} className="h-full flex flex-col min-w-[300px]">
+        <InputSection
+          input={input}
+          setInput={setInput}
+          operation={operation}
+          setOperation={setOperation}
+          tone={tone}
+          setTone={setTone}
+          isGenerating={isGenerating}
+          onGenerate={handleGenerate}
+          onStop={handleStop}
         />
-        <div className={styles.intro}>
-          <h1>To get started, edit the page.tsx file.</h1>
-          <p>
-            Looking for a starting point or more instructions? Head over to{" "}
-            <a
-              href="https://vercel.com/templates?framework=next.js&utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              target="_blank"
-              rel="noopener noreferrer"
-            >
-              Templates
-            </a>{" "}
-            or the{" "}
-            <a
-              href="https://nextjs.org/learn?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              target="_blank"
-              rel="noopener noreferrer"
-            >
-              Learning
-            </a>{" "}
-            center.
-          </p>
+      </div>
+
+      {/* Resizable Divider */}
+      <div
+        className="w-1 bg-border hover:bg-primary cursor-col-resize transition-colors z-20 flex items-center justify-center group"
+        onMouseDown={() => setIsDragging(true)}
+      >
+        <div className="w-4 h-8 rounded-full bg-card-hover opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center">
+          <div className="w-0.5 h-4 bg-text-muted rounded-full" />
         </div>
-        <div className={styles.ctas}>
-          <a
-            className={styles.primary}
-            href="https://vercel.com/new?utm_source=create-next-app&utm_medium=appdir-template&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            <Image
-              className={styles.logo}
-              src="/vercel.svg"
-              alt="Vercel logomark"
-              width={16}
-              height={16}
-            />
-            Deploy Now
-          </a>
-          <a
-            className={styles.secondary}
-            href="https://nextjs.org/docs?utm_source=create-next-app&utm_medium=appdir-template&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Documentation
-          </a>
-        </div>
-      </main>
-    </div>
+      </div>
+
+      <div style={{ width: `${100 - splitPercent}%` }} className="h-full flex flex-col min-w-[300px]">
+        <OutputSection output={output} isGenerating={isGenerating} />
+      </div>
+    </main>
   );
 }
